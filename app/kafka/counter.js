@@ -1,5 +1,5 @@
 const kafka = require('./client');
-const { PARTITION_SIZE } = require('./config');
+const { PARTITION_SIZE, COUNTER_TOPIC_PARTITIONS } = require('./config');
 
 const COUNTER_TOPIC = 'url-counter';
 const PARTITION = 0;
@@ -10,6 +10,27 @@ const admin = kafka.admin();
 let producerConnected = false;
 let adminConnected = false;
 
+// Seeded once at startup (see index.js) from the current MongoDB URL count,
+// and added to every Kafka-derived sequence number below. This lets the
+// counter "catch up" to data that exists in Mongo but wasn't created through
+// this counter (direct inserts/migrations, or a freshly recreated/empty
+// Kafka topic while Mongo already has documents) so new short IDs can never
+// collide with existing ones.
+let seedOffset = 0n;
+let resolveSeedReady;
+const seedReady = new Promise((resolve) => {
+  resolveSeedReady = resolve;
+});
+
+/**
+ * Must be called once at startup, before any /shorten or /api/count traffic
+ * is served — getNextSequence()/getCurrentCount() block on this so no
+ * sequence number is ever produced before the real baseline is known.
+ */
+function setBaseOffset(count) {
+  seedOffset = BigInt(count);
+  resolveSeedReady();
+}
 
 async function connectKafkaCounter() {
   const MAX_RETRIES = 10;
@@ -21,7 +42,7 @@ async function connectKafkaCounter() {
       adminConnected = true;
 
       await admin.createTopics({
-        topics: [{ topic: COUNTER_TOPIC, numPartitions: 1, replicationFactor: PARTITION_SIZE }],
+        topics: [{ topic: COUNTER_TOPIC, numPartitions: COUNTER_TOPIC_PARTITIONS, replicationFactor: PARTITION_SIZE }],
         validateOnly: false,
         timeout: 5000,
       });
@@ -59,6 +80,8 @@ async function connectKafkaCounter() {
  * would be assigned to the next message).
  */
 async function getCurrentCount() {
+  await seedReady;
+
   if (!producerConnected) {
     await connectKafkaCounter();
   }
@@ -70,10 +93,13 @@ async function getCurrentCount() {
 
   const offsets = await admin.fetchTopicOffsets(COUNTER_TOPIC);
   const partitionOffset = offsets.find((o) => o.partition === PARTITION);
-  return partitionOffset ? BigInt(partitionOffset.offset) : 0n;
+  const kafkaCount = partitionOffset ? BigInt(partitionOffset.offset) : 0n;
+  return seedOffset + kafkaCount;
 }
 
 async function getNextSequence() {
+  await seedReady;
+
   if (!producerConnected) {
     await connectKafkaCounter();
   }
@@ -83,7 +109,7 @@ async function getNextSequence() {
     messages: [{ value: 'tick' }],
   });
 
-  return BigInt(baseOffset) + 1n;
+  return seedOffset + BigInt(baseOffset) + 1n;
 }
 
 async function disconnectCounter() {
@@ -97,5 +123,5 @@ async function disconnectCounter() {
   }
 }
 
-module.exports = { connectKafkaCounter, getNextSequence, getCurrentCount, disconnectCounter };
+module.exports = { connectKafkaCounter, getNextSequence, getCurrentCount, disconnectCounter, setBaseOffset };
 

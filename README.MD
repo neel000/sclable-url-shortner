@@ -74,6 +74,7 @@ docker compose down -v     # also wipe all volumes/data
 | `MONGO_ROOT_USERNAME` / `MONGO_ROOT_PASSWORD` | `admin` / `rootpass123` | Mongo admin credentials |
 | `MONGO_APP_USERNAME` / `MONGO_APP_PASSWORD` | `appuser` / `apppass123` | App-scoped Mongo user |
 | `KAFKA_BROKER` | — | Comma-separated bootstrap broker list |
+| `COUNTER_TOPIC_PARTITIONS` | `1` | Partitions for the `url-counter` topic — **must stay `1`**; the atomic sequence generator relies on a single partition's strictly increasing offsets for collision-free short IDs |
 | `REDIS_SENTINELS` | — | Comma-separated `host:port` sentinel list |
 | `REDIS_SENTINEL_NAME` | `mymaster` | Sentinel-monitored master name |
 | `REDIS_PASSWORD` | `redispass123` | Redis auth password |

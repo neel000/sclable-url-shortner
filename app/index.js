@@ -7,7 +7,8 @@ const { disconnectDB } = require('./db/config');
 const redisClient = require('./redis/client');
 const routes = require('./routers/index.jsx');
 const logger = require('./utils/logger');
-const { disconnectCounter } = require('./kafka/counter');
+const Url = require('./db/schema');
+const { connectKafkaCounter, disconnectCounter, setBaseOffset } = require('./kafka/counter');
 const { disconnectEventsProducer } = require('./kafka/events');
 const { startClickConsumer, stopClickConsumer } = require('./kafka/clickConsumer');
 const { generalLimiter } = require('./middleware/rateLimiter');
@@ -17,10 +18,32 @@ const port = process.env.PORT || 8000;
 
 app.set('trust proxy', 1);
 
-connectDB();
+// connectDB() resolves once Mongo is connected (it never rejects — it exits
+// the process on failure instead), so its promise is reused below both to
+// start Kafka's counter connection and to seed the counter's base offset.
+const dbReady = connectDB();
+connectKafkaCounter().catch((err) => {
+  logger.error({ err }, 'Failed to connect Kafka counter at startup - will retry lazily on first use');
+});
 
-// Start click consumer in the background; it will retry connecting to Kafka
-// until it succeeds, so the app doesn't block startup on Kafka availability.
+// Seed the counter from the current MongoDB URL count once Mongo is connected,
+// so a short ID generated via Kafka can never collide with a document that
+// exists in Mongo but wasn't created through this counter (e.g. direct
+// inserts/migrations, or a freshly recreated/empty Kafka topic while Mongo
+// already has data). getNextSequence()/getCurrentCount() block until this
+// resolves, so no sequence number is ever produced before the real baseline
+// is known.
+dbReady.then(async () => {
+  try {
+    const existingCount = await Url.countDocuments();
+    setBaseOffset(existingCount);
+    logger.info({ existingCount }, 'Seeded Kafka counter base offset from existing Mongo URL count');
+  } catch (err) {
+    logger.error({ err }, 'Failed to seed counter base offset from Mongo count - defaulting to 0');
+    setBaseOffset(0);
+  }
+});
+
 startClickConsumer().catch((err) => {
   logger.error({ err }, 'Failed to start click consumer - retrying with exponential backoff');
   // The consumer already has retry logic built-in, so this is just logging the final failure
