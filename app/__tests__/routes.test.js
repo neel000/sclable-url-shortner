@@ -22,6 +22,13 @@ jest.mock('../redis/client', () => ({
   safeCacheSet: jest.fn().mockResolvedValue(),
 }));
 
+jest.mock('../monitoring/nodes', () => ({
+  getNodes: jest.fn().mockResolvedValue({
+    nodes: [{ name: 'mongo1', group: 'mongo', status: 'up', role: 'PRIMARY', cpuPercent: 1, memoryUsedMB: 100, memoryLimitMB: 512, uptimeSeconds: 60, restartCount: 0 }],
+    summary: { total: 1, up: 1, down: 0 },
+  }),
+}));
+
 const express = require('express');
 const request = require('supertest');
 const mongoose = require('mongoose');
@@ -119,5 +126,23 @@ describe('GET /health', () => {
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('ok');
     expect(res.body.checks).toEqual({ mongo: 'up', redis: 'up', kafka: 'up' });
+  });
+});
+
+describe('GET /api/nodes', () => {
+  it('returns the node list and summary from the monitoring aggregator', async () => {
+    const res = await request(app).get('/api/nodes');
+    expect(res.status).toBe(200);
+    expect(res.body.summary).toEqual({ total: 1, up: 1, down: 0 });
+    expect(res.body.nodes).toHaveLength(1);
+    expect(res.body.nodes[0]).toMatchObject({ name: 'mongo1', status: 'up', role: 'PRIMARY' });
+  });
+
+  it('returns 500 if the monitoring aggregator fails', async () => {
+    const { getNodes } = require('../monitoring/nodes');
+    getNodes.mockRejectedValueOnce(new Error('docker socket unavailable'));
+
+    const res = await request(app).get('/api/nodes');
+    expect(res.status).toBe(500);
   });
 });

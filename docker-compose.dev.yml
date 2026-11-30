@@ -17,6 +17,8 @@ services:
     volumes:
       - ./app:/app
       - app_dev_node_modules:/app/node_modules
+      # See docker-compose.yml for the security trade-off note on this mount.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     depends_on:
       mongo:
         condition: service_started

@@ -6,6 +6,7 @@ const ClickEvent = require('../db/clickEvent');
 const { getNextSequence, getCurrentCount } = require('../kafka/counter');
 const { publishClickEvent } = require('../kafka/events');
 const { checkKafkaHealth } = require('../kafka/health');
+const { getNodes } = require('../monitoring/nodes');
 const { generateShortId } = require('../utils/base62');
 const { isValidUrl } = require('../utils/validateUrl');
 const redisClient = require('../redis/client');
@@ -45,6 +46,15 @@ router.get('/health', async (req, res) => {
 
   const allUp = Object.values(checks).every((status) => status === 'up');
   res.status(allUp ? 200 : 503).json({ status: allUp ? 'ok' : 'degraded', info, checks });
+});
+
+router.get('/api/nodes', async (req, res) => {
+  try {
+    const result = await getNodes();
+    res.json(result);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch node status' });
+  }
 });
 
 router.get('/api/count', async (req, res) => {

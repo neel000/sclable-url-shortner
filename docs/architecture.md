@@ -232,3 +232,20 @@ sequenceDiagram
 | **MongoDB (3-node replica set)** | Source of truth — `Url` collection (originalUrl, shortId, clicks) + `ClickEvent` collection (per-click analytics detail); `w:majority` write concern prevents data loss on failover |
 | **Docker Compose** | Orchestrates 16 containers (3 app, 1 nginx + cert-init, 3+2 mongo, 3 kafka, 3+3 redis) on one network |
 
+---
+
+## 6. Node Monitoring Dashboard
+
+`GET /monitor.html` is a live dashboard (auto-refreshes every 4s) showing every container's status, CPU/memory usage, uptime, restart count and cluster role. It's backed by `GET /api/nodes`, which combines two sources per node (`app/monitoring/`):
+
+1. **Docker-level stats** (`monitoring/docker.js`, via the `dockerode` client) — container running/exited state, CPU %, memory usage/limit, uptime, restart count, for every container named `url-shortener-*`.
+2. **Protocol-level role/health** — more trustworthy than "the process is running" because it reflects what the service itself/its peers observe:
+   - **Mongo** (`monitoring/mongoStatus.js`): `replSetGetStatus` → PRIMARY/SECONDARY/health per member. Requires the app's Mongo user to hold the `clusterMonitor` role (granted in `scripts/mongo-init-replicaset.sh`).
+   - **Redis** (`monitoring/redisStatus.js`): queries `SENTINEL master/replicas` directly against each Sentinel — reuses Sentinel's own failure detection instead of re-implementing it. Sentinel reports nodes by resolved IP, so results are mapped back to hostnames via DNS lookup.
+   - **Kafka** (`monitoring/kafkaStatus.js`): `admin.describeCluster()` for broker/controller role, cross-checked with a raw TCP probe per broker (cluster metadata can still list an unreachable broker).
+
+A protocol-level "down" overrides a Docker-level "running" state (e.g. a Mongo member that's up as a process but unreachable in the replica set shows as down).
+
+### Security trade-off
+The Docker socket (`/var/run/docker.sock`) is bind-mounted read-only into each app container (`docker-compose.yml`) so `dockerode` can read container stats. **This grants the app container effective root-level control over the Docker host** (the mount being read-only only stops the socket file itself from being replaced — it does not make the Docker API read-only). This is accepted here only because the stack is a local/dev environment. In a real production deployment, use a separate metrics path instead (e.g. cAdvisor + node-exporter + Prometheus/Grafana on a locked-down network), not a socket mount from an internet-facing app container.
+

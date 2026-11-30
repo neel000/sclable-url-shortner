@@ -38,6 +38,11 @@ services:
     volumes:
       - ./app:/app
       - app1_node_modules:/app/node_modules
+      # Mounted so the /api/nodes monitoring dashboard can read Docker's own
+      # container status/CPU/memory stats. SECURITY TRADE-OFF: this gives the
+      # app container effective root control over the Docker host — accepted
+      # here only because this is a local/dev stack (see docs/architecture.md).
+      - /var/run/docker.sock:/var/run/docker.sock:ro
 
   app2:
     <<: *app-common
@@ -45,6 +50,7 @@ services:
     volumes:
       - ./app:/app
       - app2_node_modules:/app/node_modules
+      - /var/run/docker.sock:/var/run/docker.sock:ro
 
   app3:
     <<: *app-common
@@ -52,6 +58,7 @@ services:
     volumes:
       - ./app:/app
       - app3_node_modules:/app/node_modules
+      - /var/run/docker.sock:/var/run/docker.sock:ro
 
   # Generates a self-signed TLS certificate into a named volume (not a Windows
   # bind mount) on first boot, so Nginx can terminate HTTPS locally.

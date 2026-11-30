@@ -43,7 +43,10 @@ mongosh --host mongo1 -u "$ROOT_USER" -p "$ROOT_PASS" --authenticationDatabase a
     db.createUser({
       user: "'"$APP_USER"'",
       pwd: "'"$APP_PASS"'",
-      roles: [{ role: "readWrite", db: "'"$APP_DB"'" }]
+      // clusterMonitor (read-only, admin-scoped) lets the app read
+      // replSetGetStatus for the node-monitoring dashboard without granting
+      // any write/admin privileges beyond the app'"'"'s own database.
+      roles: [{ role: "readWrite", db: "'"$APP_DB"'" }, { role: "clusterMonitor", db: "admin" }]
     });
     print("Application user created");
   } else {

@@ -13,6 +13,7 @@ See [docs/architecture.md](docs/architecture.md) for detailed architecture diagr
 - Paginated URL listing, per-URL analytics endpoint
 - Rate limiting, URL format validation, security headers (helmet)
 - `/health` endpoint, structured JSON logging (pino), graceful shutdown on SIGTERM/SIGINT
+- Live node-monitoring dashboard (`/monitor.html`) — per-container status, CPU/memory, uptime and cluster role (Mongo PRIMARY/SECONDARY, Redis master/replica/sentinel, Kafka broker/controller)
 - **High availability**: MongoDB 3-node replica set (auth + majority write concern), Kafka 3-broker KRaft cluster, Redis Sentinel (1 master + 2 replicas + 3 sentinels) — all with verified automatic failover
 - Jest test suite (unit + integration tests)
 
@@ -86,6 +87,8 @@ docker compose down -v     # also wipe all volumes/data
 |---|---|---|
 | `GET` | `/` | HTML UI (shorten form + recent URLs) |
 | `GET` | `/health` | Health check — Mongo/Redis/Kafka connectivity (`200` or `503`) |
+| `GET` | `/monitor.html` | Live node-monitoring dashboard (status, CPU/memory, uptime, role per container) |
+| `GET` | `/api/nodes` | JSON backing `/monitor.html` — see [docs/architecture.md](docs/architecture.md#6-node-monitoring-dashboard) for how it works and its Docker-socket trade-off |
 | `POST` | `/shorten` | Body: `{ "url": "https://..." }` → creates a short URL |
 | `GET` | `/:id` | Redirects to the original URL (`302`), tracks a click asynchronously |
 | `GET` | `/urls?page=1&limit=20` | Paginated list of all shortened URLs (max `limit` 100) |
@@ -130,6 +133,7 @@ app/
   db/           # Mongoose schemas + connection
   kafka/        # Kafka client, counter, click-events producer/consumer, health check
   middleware/    # Rate limiting
+  monitoring/    # Node-monitoring aggregator (Docker stats + Mongo/Redis/Kafka role checks)
   public/        # Static HTML/JS UI
   redis/         # Redis (Sentinel-aware) client
   routers/       # Express routes
