@@ -1,0 +1,13 @@
+Total URL 10 Million URL CAPACITY
+
+Perday Generate 1 lacs new url and 1 million read
+
+DATABASE- MONGO DATABASE
+
+
+DATABASE CAPACITY = 10m * total_schema_size
+
+shortid = [A-Z/a-z/0-9]
+total unique combo 62^7 as standard
+
+Base62 Encoding

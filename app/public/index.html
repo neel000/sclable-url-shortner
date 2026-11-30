@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URL Shortener</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 640px;
+      margin: 60px auto;
+      padding: 0 20px;
+      color: #222;
+    }
+    h1 { text-align: center; }
+    .subtitle { text-align: center; color: #666; margin-bottom: 30px; }
+    form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 16px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    button {
+      padding: 10px 20px;
+      font-size: 16px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: #fff;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    #result {
+      min-height: 24px;
+      margin-bottom: 30px;
+      font-size: 15px;
+    }
+    #result a { color: #2563eb; font-weight: bold; }
+    .error { color: #d33; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid #eee;
+    }
+    th { color: #555; }
+    td a { color: #2563eb; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <h1>🔗 URL Shortener</h1>
+  <p class="subtitle">Total shortened URLs: <strong id="count">-</strong></p>
+
+  <form id="shorten-form">
+    <input type="text" id="url-input" placeholder="Paste a long URL here..." required />
+    <button type="submit">Shorten</button>
+  </form>
+  <div id="result"></div>
+
+  <h3>Recently shortened</h3>
+  <table>
+    <thead>
+      <tr><th>Short URL</th><th>Original URL</th><th>Clicks</th></tr>
+    </thead>
+    <tbody id="urls-body"></tbody>
+  </table>
+
+  <script src="/app.js"></script>
+</body>
+</html>

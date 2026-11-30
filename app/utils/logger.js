@@ -1,0 +1,9 @@
+const pino = require('pino');
+
+const logger = pino({
+  level: process.env.LOG_LEVEL || 'info',
+  // Pretty-print only in local/dev TTYs; plain JSON in production for log aggregators.
+  transport: process.env.NODE_ENV === 'production' ? undefined : { target: 'pino-pretty', options: { colorize: true } },
+});
+
+module.exports = logger;

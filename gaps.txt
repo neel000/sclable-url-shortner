@@ -1,0 +1,5 @@
+Gap	Detail
+Kafka auth/encryption nahi hai	3 brokers HA hain, lekin PLAINTEXT hi hain — koi SASL/SSL nahi (Mongo/Redis ko auth diya, Kafka ko nahi)
+Default passwords docker-compose me hardcoded	Dev ke liye theek hai (README me documented bhi hai), production ke liye secrets-manager chahiye
+CI/CD pipeline nahi hai	Tests likhe, lekin GitHub Actions/pipeline se automatically run nahi hote
+Monitoring/dashboard nahi	/health hai, lekin Prometheus/Grafana jaisa metrics-visualization nahi
